@@ -68,13 +68,8 @@ test.describe('Cart Operations and State Management Suite @cart', () => {
     productApiService,
     page
   }) => {
-    // 1. Fetch 2 distinct in-stock products
-    const resp = await productApiService.getProducts({ page: 1 });
-    expect(resp.ok()).toBe(true);
-    const body = (await resp.json()) as { data: Array<{ id: string; name: string; price: number; in_stock: boolean; is_rental: boolean }> };
-    const inStockItems = body.data.filter((p) => p.in_stock && !p.is_rental);
-    expect(inStockItems.length).toBeGreaterThanOrEqual(2);
-
+    // 1. Fetch 2 distinct confirmed in-stock products
+    const inStockItems = await productApiService.getInStockProducts(2);
     const productA = inStockItems[0]!;
     const productB = inStockItems[1]!;
 

@@ -41,9 +41,9 @@ export class ProductApiService extends ApiClient {
   }
 
   /**
-   * Helper to retrieve a known active in-stock product for dynamic test setups.
+   * Helper to retrieve confirmed active in-stock products for dynamic test setups.
    */
-  async getFirstInStockProduct(): Promise<Product> {
+  async getInStockProducts(count: number = 2): Promise<Product[]> {
     const response = await this.getProducts({ page: 1 });
     if (!response.ok()) {
       throw new Error(`Failed to fetch catalog: ${response.status()}`);
@@ -51,16 +51,31 @@ export class ProductApiService extends ApiClient {
     const paginated = (await response.json()) as PaginatedResponse<Product>;
     const candidates = paginated.data.filter(p => p.in_stock && !p.is_rental);
 
+    const verified: Product[] = [];
     for (const candidate of candidates) {
       const detailResp = await this.getProductById(candidate.id);
       if (detailResp.ok()) {
         const detail = (await detailResp.json()) as Product;
         if (detail.in_stock && !detail.is_rental) {
-          return detail;
+          verified.push(detail);
+          if (verified.length >= count) {
+            return verified;
+          }
         }
       }
     }
 
-    throw new Error('No confirmed in-stock non-rental product found on page 1');
+    if (verified.length >= count) {
+      return verified;
+    }
+    throw new Error(`Found only ${verified.length} confirmed in-stock products, requested ${count}`);
+  }
+
+  /**
+   * Helper to retrieve a known active in-stock product for dynamic test setups.
+   */
+  async getFirstInStockProduct(): Promise<Product> {
+    const products = await this.getInStockProducts(1);
+    return products[0]!;
   }
 }
