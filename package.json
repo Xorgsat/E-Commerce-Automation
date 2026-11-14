@@ -1,0 +1,36 @@
+{
+  "name": "toolshop-e2e-automation",
+  "version": "1.0.0",
+  "description": "Production-grade E-commerce E2E Test Automation Engineering Framework for Practice Software Testing (Toolshop v5.0)",
+  "author": "Principal SDET",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:e2e": "playwright test tests/e2e",
+    "test:api": "playwright test tests/api",
+    "test:integration": "playwright test tests/integration",
+    "test:unit": "playwright test tests/unit",
+    "test:pdf": "playwright test tests/e2e/invoices/pdf-validation.spec.ts",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:mobile": "playwright test --project=mobile-chrome",
+    "audit:contracts": "python3 python-tools/openapi-audit/audit_contracts.py --output docs/openapi-audit-report.md",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report artifacts/reports/html"
+  },
+  "dependencies": {
+    "dotenv": "16.4.7",
+    "zod": "3.24.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.51.0",
+    "@types/node": "22.13.10",
+    "typescript": "5.8.2"
+  }
+}

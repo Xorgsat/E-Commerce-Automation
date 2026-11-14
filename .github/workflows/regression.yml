@@ -1,0 +1,71 @@
+name: Main Branch Regression
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Target Application Environment'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - 'production'
+          - 'with-bugs'
+      workers:
+        description: 'Parallel Worker Count (Conservative limit: 2)'
+        required: false
+        default: '2'
+
+jobs:
+  regression:
+    name: Full E2E & API Regression Matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      CI: 'true'
+      APP_ENV: ${{ github.event.inputs.target_env || 'production' }}
+      CI_WORKERS: ${{ github.event.inputs.workers || '2' }}
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Project Dependencies
+        run: npm ci
+
+      - name: Cache Playwright Browser Binaries
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Browsers & Dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium firefox
+
+      - name: Static Typecheck Gate
+        run: npx tsc --noEmit
+
+      - name: Execute Full Test Regression Suite
+        run: npx playwright test --project=chromium --project=api
+
+      - name: Upload Regression Test Reports & Traces
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-test-reports
+          path: |
+            artifacts/reports/html
+            artifacts/reports/junit/results.xml
+            artifacts/test-results
+          retention-days: 30

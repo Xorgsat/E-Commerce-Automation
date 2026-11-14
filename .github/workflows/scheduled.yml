@@ -1,0 +1,56 @@
+name: Nightly Cross-Browser Health Monitor
+
+on:
+  schedule:
+    # Runs daily at 02:00 UTC (off-peak hours)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  nightly-matrix:
+    name: Cross-Browser Validation (${{ matrix.browser_project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser_project: [chromium, firefox, webkit]
+
+    env:
+      CI: 'true'
+      APP_ENV: 'production'
+      CI_WORKERS: '2'
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Project Dependencies
+        run: npm ci
+
+      - name: Install Browser Engine & System Dependencies
+        run: npx playwright install --with-deps ${{ matrix.browser_project }}
+
+      - name: Execute Discovery & Smoke Suites on Target Engine
+        run: >
+          npx playwright test
+          tests/e2e/smoke/
+          tests/e2e/discovery/
+          --project=${{ matrix.browser_project }}
+
+      - name: Upload Engine-Specific Reports & Traces
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-report-${{ matrix.browser_project }}
+          path: |
+            artifacts/reports/html
+            artifacts/reports/junit/results.xml
+            artifacts/test-results
+          retention-days: 14

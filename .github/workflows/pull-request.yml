@@ -1,0 +1,65 @@
+name: Pull Request Verification
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'config/**'
+      - 'package*.json'
+      - 'playwright.config.ts'
+      - 'tsconfig.json'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  pr-gate:
+    name: Fast PR Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      CI: 'true'
+      APP_ENV: 'production'
+      BASE_URL: 'https://practicesoftwaretesting.com'
+      API_BASE_URL: 'https://api.practicesoftwaretesting.com'
+      CI_WORKERS: '2'
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Project Dependencies
+        run: npm ci
+
+      - name: Static Type Validation (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Install Playwright Chromium Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Execute Backend API Contract Tests
+        run: npx playwright test tests/api/ --project=api
+
+      - name: Execute UI Smoke Tests (Desktop & Mobile)
+        run: npx playwright test tests/e2e/smoke/ --project=chromium --project=mobile-chrome
+
+      - name: Upload Test Execution Reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr-test-reports
+          path: |
+            artifacts/reports/html
+            artifacts/reports/junit/results.xml
+            artifacts/test-results
+          retention-days: 7
