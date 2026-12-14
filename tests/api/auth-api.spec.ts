@@ -1,15 +1,18 @@
 import { test, expect } from '@fixtures/test.fixture';
 import { CustomerFactory } from '@factories/CustomerFactory';
-import { config } from '@config/environments';
 
 test.describe('Authentication and User Profile API Suite @api', () => {
 
   test('API-008: POST /users/login returns JWT bearer token with 300s expiry', async ({
     authApiService
   }) => {
+    const payload = CustomerFactory.createRegisterPayload();
+    const regResp = await authApiService.register(payload);
+    expect(regResp.status()).toBe(201);
+
     const response = await authApiService.login({
-      email: config.testUserEmail,
-      password: config.testUserPassword
+      email: payload.email,
+      password: payload.password
     });
 
     expect(response.status()).toBe(200);
@@ -22,8 +25,11 @@ test.describe('Authentication and User Profile API Suite @api', () => {
   test('API-009: POST /users/login with invalid credentials returns 401 Unauthorized', async ({
     authApiService
   }) => {
+    const payload = CustomerFactory.createRegisterPayload();
+    await authApiService.register(payload);
+
     const response = await authApiService.login({
-      email: config.testUserEmail,
+      email: payload.email,
       password: 'DefinitivelyIncorrectPassword!999'
     });
 
@@ -55,15 +61,18 @@ test.describe('Authentication and User Profile API Suite @api', () => {
   test('API-011: GET /users/me validates user profile with valid Bearer token', async ({
     authApiService
   }) => {
-    // 1. Acquire token
-    const token = await authApiService.getAccessToken(config.testUserEmail, config.testUserPassword);
+    // 1. Register isolated user and acquire token
+    const payload = CustomerFactory.createRegisterPayload();
+    const regResp = await authApiService.register(payload);
+    expect(regResp.status()).toBe(201);
+    const token = await authApiService.getAccessToken(payload.email, payload.password);
 
     // 2. Fetch authenticated profile
     const profileResp = await authApiService.getMe(token);
     expect(profileResp.status()).toBe(200);
 
     const profile = await profileResp.json();
-    expect(profile.email).toBe(config.testUserEmail);
+    expect(profile.email).toBe(payload.email);
     expect(profile).toHaveProperty('first_name');
     expect(profile).toHaveProperty('last_name');
 

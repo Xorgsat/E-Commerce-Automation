@@ -1,5 +1,5 @@
 import { test, expect } from '@fixtures/auth.fixture';
-import { config } from '@config/environments';
+import { pollUntil } from '@utilities/async-poller';
 import * as path from 'path';
 import * as fs from 'fs';
 import { promisify } from 'util';
@@ -17,23 +17,31 @@ test.describe('Invoice PDF Quality Engineering & Python Tooling Bridge @e2e @pyt
   });
 
   test('PDF-001: Download invoice PDF via API and validate structure, checksum & total via Python pypdf tool', async ({
-    authApiService,
-    invoiceApiService
+    customerToken,
+    invoiceApiService,
+    cartApiService,
+    productApiService
   }) => {
-    // 1. Authenticate and retrieve customer invoices
-    const token = await authApiService.getAccessToken(config.testUserEmail, config.testUserPassword);
-    const invoicesResp = await invoiceApiService.getInvoices(token);
-    expect(invoicesResp.status()).toBe(200);
-
-    const invoicesData = await invoicesResp.json();
-    expect(invoicesData.data.length).toBeGreaterThan(0);
-
-    const targetInvoice = invoicesData.data[0];
+    // 1. Ensure authenticated customer has at least one invoice
+    const targetInvoice = await invoiceApiService.ensureInvoiceExists(
+      customerToken,
+      cartApiService,
+      productApiService
+    );
     const invoiceNumber = targetInvoice.invoice_number;
     const expectedTotal = parseFloat(targetInvoice.total);
 
-    // 2. Download binary PDF payload from API
-    const pdfResp = await invoiceApiService.downloadPdf(invoiceNumber, token);
+    // 2. Wait for asynchronous PDF generation to complete, then download binary PDF payload
+    await pollUntil(
+      async () => {
+        const resp = await invoiceApiService.getDownloadPdfStatus(invoiceNumber, customerToken);
+        return resp.ok() ? ((await resp.json()) as { status: string }) : { status: 'PENDING' };
+      },
+      (res) => res.status === 'COMPLETED',
+      { timeoutMs: 20000, intervalMs: 500, backoffMultiplier: 1.3 }
+    );
+
+    const pdfResp = await invoiceApiService.downloadPdf(invoiceNumber, customerToken);
     expect(pdfResp.status()).toBe(200);
     const pdfBuffer = await pdfResp.body();
     expect(pdfBuffer.length).toBeGreaterThan(100);
@@ -67,19 +75,31 @@ test.describe('Invoice PDF Quality Engineering & Python Tooling Bridge @e2e @pyt
   });
 
   test('PDF-002: Download invoice PDF via customer dashboard UI and verify with Python validation tool', async ({
-    authApiService,
+    customerToken,
     invoiceApiService,
+    cartApiService,
+    productApiService,
     authenticatedPage: _auth,
     page
   }) => {
-    // 1. Identify target invoice from customer history
-    const token = await authApiService.getAccessToken(config.testUserEmail, config.testUserPassword);
-    const invoicesResp = await invoiceApiService.getInvoices(token);
-    const invoicesData = await invoicesResp.json();
-    const targetInvoice = invoicesData.data[0];
+    // 1. Ensure target invoice exists for the authenticated user
+    const targetInvoice = await invoiceApiService.ensureInvoiceExists(
+      customerToken,
+      cartApiService,
+      productApiService
+    );
     const invoiceNumber = targetInvoice.invoice_number;
 
-    // 2. Navigate to customer invoices page
+    // 2. Wait for asynchronous PDF generation to complete, then navigate to customer invoices page
+    await pollUntil(
+      async () => {
+        const resp = await invoiceApiService.getDownloadPdfStatus(invoiceNumber, customerToken);
+        return resp.ok() ? ((await resp.json()) as { status: string }) : { status: 'PENDING' };
+      },
+      (res) => res.status === 'COMPLETED',
+      { timeoutMs: 20000, intervalMs: 500, backoffMultiplier: 1.3 }
+    );
+
     await page.goto('/account/invoices');
     await page.waitForSelector('table tbody tr');
 
@@ -110,7 +130,7 @@ test.describe('Invoice PDF Quality Engineering & Python Tooling Bridge @e2e @pyt
         await download.saveAs(uiPdfPath);
       } else {
         // Fallback: download via API if UI triggers asynchronous window or direct stream
-        const pdfResp = await invoiceApiService.downloadPdf(invoiceNumber, token);
+        const pdfResp = await invoiceApiService.downloadPdf(invoiceNumber, customerToken);
         fs.writeFileSync(uiPdfPath, await pdfResp.body());
       }
     } else {
@@ -130,7 +150,7 @@ test.describe('Invoice PDF Quality Engineering & Python Tooling Bridge @e2e @pyt
         await download.saveAs(uiPdfPath);
       } else {
         // Direct API download fallback
-        const pdfResp = await invoiceApiService.downloadPdf(invoiceNumber, token);
+        const pdfResp = await invoiceApiService.downloadPdf(invoiceNumber, customerToken);
         fs.writeFileSync(uiPdfPath, await pdfResp.body());
       }
     }

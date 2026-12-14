@@ -73,16 +73,16 @@ test.describe('Cart Operations and State Management Suite @cart', () => {
     const productA = inStockItems[0]!;
     const productB = inStockItems[1]!;
 
-    // 2. Add first product (qty 1)
+    // 2. Add first product (qty 1) and wait for cart badge to reflect item before navigating
     await productDetailPage.open(productA.id);
     await productDetailPage.addToCart();
-    await expect(page.locator('[data-test="nav-cart"]')).toBeVisible();
+    await expect(page.locator('[data-test="cart-quantity"]')).toHaveText('1', { timeout: 10000 });
 
     // 3. Add second product (qty 2)
     await productDetailPage.open(productB.id);
     await productDetailPage.setQuantity(2);
     await productDetailPage.addToCart();
-    await page.waitForTimeout(1000);
+    await expect(page.locator('[data-test="cart-quantity"]')).toHaveText('3', { timeout: 10000 });
 
     // 4. Inspect aggregated cart
     await cartPage.open();

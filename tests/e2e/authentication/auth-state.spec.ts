@@ -4,9 +4,13 @@ import { config } from '@config/environments';
 
 test.describe('Phase 5 Test Data and Authentication State Management', () => {
 
-  test('AUTH-001: Customer login via UI form @auth', async ({ loginPage, page }) => {
+  test('AUTH-001: Customer login via UI form @auth', async ({ authApiService, loginPage, page }) => {
+    const payload = CustomerFactory.createRegisterPayload();
+    const regResp = await authApiService.register(payload);
+    expect(regResp.status()).toBe(201);
+
     await loginPage.open();
-    await loginPage.login(config.testUserEmail, config.testUserPassword);
+    await loginPage.login(payload.email, payload.password);
 
     // Verify successful redirection to account dashboard
     await expect(page).toHaveURL(/\/account/);
@@ -17,9 +21,12 @@ test.describe('Phase 5 Test Data and Authentication State Management', () => {
     expect(token).toBeTruthy();
   });
 
-  test('AUTH-002: Customer login with invalid password triggers error @auth', async ({ loginPage, page }) => {
+  test('AUTH-002: Customer login with invalid password triggers error @auth', async ({ authApiService, loginPage, page }) => {
+    const payload = CustomerFactory.createRegisterPayload();
+    await authApiService.register(payload);
+
     await loginPage.open();
-    await loginPage.login(config.testUserEmail, 'CompletelyWrongPass123!');
+    await loginPage.login(payload.email, 'CompletelyWrongPass123!');
 
     // Verify error banner is visible and has correct message
     const errorMsg = await loginPage.getLoginErrorMessage();
@@ -30,10 +37,14 @@ test.describe('Phase 5 Test Data and Authentication State Management', () => {
     expect(token).toBeNull();
   });
 
-  test('AUTH-005: Customer logout terminates session and clears storage @auth', async ({ loginPage, page }) => {
+  test('AUTH-005: Customer logout terminates session and clears storage @auth', async ({ authApiService, loginPage, page }) => {
+    const payload = CustomerFactory.createRegisterPayload();
+    const regResp = await authApiService.register(payload);
+    expect(regResp.status()).toBe(201);
+
     // 1. Log in
     await loginPage.open();
-    await loginPage.login(config.testUserEmail, config.testUserPassword);
+    await loginPage.login(payload.email, payload.password);
     await expect(page).toHaveURL(/\/account/);
 
     // 2. Sign out via header menu

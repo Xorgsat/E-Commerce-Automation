@@ -1,23 +1,22 @@
 import { test, expect } from '@fixtures/auth.fixture';
 import { pollUntil } from '@utilities/async-poller';
-import { config } from '@config/environments';
 
 test.describe('Cross-Layer Checkout, Invoices & Async Polling @integration', () => {
 
   test('INT-004: Backend invoice contract synchronizes with customer account invoices UI', async ({
-    authApiService,
+    customerToken,
     invoiceApiService,
+    cartApiService,
+    productApiService,
     authenticatedPage: _auth,
     page
   }) => {
-    // 1. Arrange: Acquire authenticated customer token and fetch invoice list from backend API
-    const token = await authApiService.getAccessToken(config.testUserEmail, config.testUserPassword);
-    const apiInvoicesResp = await invoiceApiService.getInvoices(token);
-    expect(apiInvoicesResp.status()).toBe(200);
-
-    const apiData = await apiInvoicesResp.json();
-    expect(apiData.data.length).toBeGreaterThan(0);
-    const expectedLatestInvoice = apiData.data[0];
+    // 1. Arrange: Ensure authenticated customer has at least one invoice and fetch it
+    const expectedLatestInvoice = await invoiceApiService.ensureInvoiceExists(
+      customerToken,
+      cartApiService,
+      productApiService
+    );
 
     // 2. Act: Navigate to customer account invoices dashboard in browser
     await page.goto('/account/invoices');
@@ -28,7 +27,7 @@ test.describe('Cross-Layer Checkout, Invoices & Async Polling @integration', () 
     expect(firstRowText).toContain(expectedLatestInvoice.invoice_number);
 
     // 4. Inspect detailed invoice record via API
-    const detailResp = await invoiceApiService.getInvoiceById(expectedLatestInvoice.id, token);
+    const detailResp = await invoiceApiService.getInvoiceById(expectedLatestInvoice.id, customerToken);
     expect(detailResp.status()).toBe(200);
     const detailData = await detailResp.json();
     expect(detailData.invoice_number).toBe(expectedLatestInvoice.invoice_number);
@@ -38,28 +37,24 @@ test.describe('Cross-Layer Checkout, Invoices & Async Polling @integration', () 
   });
 
   test('INT-005: Deterministic asynchronous polling of invoice PDF generation status', async ({
-    authApiService,
-    invoiceApiService
+    customerToken,
+    invoiceApiService,
+    cartApiService,
+    productApiService
   }) => {
-    // 1. Obtain authenticated token for customer
-    const token = await authApiService.getAccessToken(
-      config.testUserEmail,
-      config.testUserPassword
+    // 1. Ensure customer has an invoice
+    const targetInvoice = await invoiceApiService.ensureInvoiceExists(
+      customerToken,
+      cartApiService,
+      productApiService
     );
-
-    // 2. Retrieve customer's latest invoice
-    const invoicesResp = await invoiceApiService.getInvoices(token);
-    const invoicesData = await invoicesResp.json();
-    expect(invoicesData.data.length).toBeGreaterThan(0);
-
-    const targetInvoice = invoicesData.data[0];
     const invoiceNumber = targetInvoice.invoice_number;
     expect(invoiceNumber).toBeTruthy();
 
-    // 3. Poll asynchronously using pollUntil with exponential backoff until PDF status is COMPLETED
+    // 2. Poll asynchronously using pollUntil with exponential backoff until PDF status is COMPLETED
     const finalStatus = await pollUntil(
       async () => {
-        const resp = await invoiceApiService.getDownloadPdfStatus(invoiceNumber, token);
+        const resp = await invoiceApiService.getDownloadPdfStatus(invoiceNumber, customerToken);
         if (!resp.ok()) {
           return { status: 'PENDING' };
         }
