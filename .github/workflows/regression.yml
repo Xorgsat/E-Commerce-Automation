@@ -27,7 +27,7 @@ jobs:
     env:
       CI: 'true'
       APP_ENV: ${{ github.event.inputs.target_env || 'production' }}
-      CI_WORKERS: ${{ github.event.inputs.workers || '2' }}
+      CI_WORKERS: ${{ github.event.inputs.workers || '1' }}
 
     steps:
       - name: Checkout Code Repository

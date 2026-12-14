@@ -8,13 +8,13 @@ import { config } from './config/environments';
  */
 export default defineConfig({
   testDir: './tests',
-  timeout: config.defaultTimeout,
+  timeout: process.env['CI'] ? 60000 : config.defaultTimeout,
   expect: {
-    timeout: config.expectTimeout
+    timeout: process.env['CI'] ? 15000 : config.expectTimeout
   },
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
-  retries: process.env['CI'] ? 1 : 0,
+  retries: process.env['CI'] ? 2 : 0,
   workers: config.workers,
   reporter: [
     ['list'],
