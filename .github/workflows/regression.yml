@@ -44,16 +44,8 @@ jobs:
           npm ci
           python3 -m pip install --break-system-packages -r python-tools/pdf-validation/requirements.txt || pip3 install -r python-tools/pdf-validation/requirements.txt
 
-      - name: Cache Playwright Browser Binaries
-        uses: actions/cache@v4
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Playwright Browsers & Dependencies
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium firefox
+      - name: Install Playwright Chromium & Dependencies
+        run: npx playwright install --with-deps chromium
 
       - name: Static Typecheck Gate
         run: npx tsc --noEmit
