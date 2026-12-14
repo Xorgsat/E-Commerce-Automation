@@ -46,7 +46,12 @@ export class ProductDetailPage {
   }
 
   async addToCart(): Promise<void> {
-    await this.addToCartBtn.click();
+    await Promise.all([
+      this.page.waitForResponse(
+        (resp) => resp.url().includes('/carts/') && resp.request().method() === 'POST' && resp.ok()
+      ),
+      this.addToCartBtn.click()
+    ]);
   }
 
   async getProductName(): Promise<string> {

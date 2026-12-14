@@ -42,7 +42,8 @@ export class AuthApiService extends ApiClient {
       password: password || 'welcome01'
     };
     const response = await this.login(creds);
-    if (response.status() === 423) {
+    const isDefaultDemo = !email || email === 'customer@practicesoftwaretesting.com';
+    if (response.status() === 423 || (isDefaultDemo && response.status() === 401)) {
       // Try secondary seeded demo account before registering a fresh isolated user
       const secondaryLogin = await this.login({
         email: 'customer2@practicesoftwaretesting.com',
