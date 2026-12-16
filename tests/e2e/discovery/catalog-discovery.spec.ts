@@ -94,22 +94,21 @@ test.describe('Catalog Discovery and Navigation Suite @discovery', () => {
       homePage.filters.sortBy('price,desc')
     ]);
 
-    // Give DOM a microtask tick to settle rendered card elements
-    await page.waitForTimeout(500);
+    // Retry reading rendered card prices until Angular finishes DOM re-order
+    await expect(async () => {
+      const cardsHighLow = homePage.getProductCards();
+      const countHL = await cardsHighLow.count();
+      expect(countHL).toBeGreaterThan(1);
 
-    const cardsHighLow = homePage.getProductCards();
-    const countHL = await cardsHighLow.count();
-    expect(countHL).toBeGreaterThan(1);
+      const pricesDesc: number[] = [];
+      for (let i = 0; i < Math.min(countHL, 6); i++) {
+        pricesDesc.push(await homePage.getProductCard(i).getPrice());
+      }
 
-    const pricesDesc: number[] = [];
-    for (let i = 0; i < Math.min(countHL, 6); i++) {
-      const price = await homePage.getProductCard(i).getPrice();
-      pricesDesc.push(price);
-    }
-
-    for (let i = 0; i < pricesDesc.length - 1; i++) {
-      expect(pricesDesc[i]!).toBeGreaterThanOrEqual(pricesDesc[i + 1]!);
-    }
+      for (let i = 0; i < pricesDesc.length - 1; i++) {
+        expect(pricesDesc[i]!).toBeGreaterThanOrEqual(pricesDesc[i + 1]!);
+      }
+    }).toPass({ timeout: 5000 });
 
     // 2. Sort by Price Low to High
     await Promise.all([
@@ -122,21 +121,20 @@ test.describe('Catalog Discovery and Navigation Suite @discovery', () => {
       homePage.filters.sortBy('price,asc')
     ]);
 
-    await page.waitForTimeout(500);
+    await expect(async () => {
+      const cardsLowHigh = homePage.getProductCards();
+      const countLH = await cardsLowHigh.count();
+      expect(countLH).toBeGreaterThan(1);
 
-    const cardsLowHigh = homePage.getProductCards();
-    const countLH = await cardsLowHigh.count();
-    expect(countLH).toBeGreaterThan(1);
+      const pricesAsc: number[] = [];
+      for (let i = 0; i < Math.min(countLH, 6); i++) {
+        pricesAsc.push(await homePage.getProductCard(i).getPrice());
+      }
 
-    const pricesAsc: number[] = [];
-    for (let i = 0; i < Math.min(countLH, 6); i++) {
-      const price = await homePage.getProductCard(i).getPrice();
-      pricesAsc.push(price);
-    }
-
-    for (let i = 0; i < pricesAsc.length - 1; i++) {
-      expect(pricesAsc[i]!).toBeLessThanOrEqual(pricesAsc[i + 1]!);
-    }
+      for (let i = 0; i < pricesAsc.length - 1; i++) {
+        expect(pricesAsc[i]!).toBeLessThanOrEqual(pricesAsc[i + 1]!);
+      }
+    }).toPass({ timeout: 5000 });
   });
 
   test('PRD-005: Product Detail Page renders comprehensive product attributes', async ({
